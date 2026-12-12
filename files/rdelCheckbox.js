@@ -1,0 +1,226 @@
+console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdelCheckbox.js');
+(function (Drupal) {
+  let allWids = [];
+  let selectedWids = [];
+  let requestId = 0;
+
+  function getExposedInput(viewId, displayId) {
+    const formSelector = 'views-exposed-form-' + viewId + '-' + displayId.replace(/_/g, '-');
+    const form = document.querySelector(
+      'form[data-drupal-selector="' + formSelector + '"], form#' + formSelector
+    );
+
+    if (!form) { return {}; }
+
+    const exposedInput = {};
+
+    Array.from(form.elements).forEach(function (element) {
+      const name = element.name;
+
+      if (!name || /^(form_build_id|form_token|form_id|op|reset)$/.test(name)) {
+        return;
+      }
+
+      if ((element.type === 'checkbox' || element.type === 'radio') && !element.checked) {
+        return;
+      }
+
+      if (['submit', 'button', 'reset'].includes(element.type)) {
+        return;
+      }
+
+      const key = name.replace(/\[\]$/, '');
+      const values = element.multiple
+        ? Array.from(element.selectedOptions).map(function (option) {
+            return option.value;
+          })
+        : [element.value];
+
+      values.forEach(function (value) {
+        if (Object.prototype.hasOwnProperty.call(exposedInput, key)) {
+          if (!Array.isArray(exposedInput[key])) {
+            exposedInput[key] = [exposedInput[key]];
+          }
+          exposedInput[key].push(value);
+        }
+        else {
+          exposedInput[key] = value;
+        }
+      });
+    });
+
+    return exposedInput;
+  }
+
+  function updateCheckboxes() {
+    document.querySelectorAll('.wt-rdel-row-checkbox').forEach(function (checkbox) {
+      checkbox.checked = selectedWids.includes(checkbox.value);
+    });
+
+    const selectAll = document.querySelector('.wt-rdel-select-all');
+
+    if (selectAll) {
+      selectAll.checked = allWids.length > 0 && selectedWids.length === allWids.length;
+      selectAll.indeterminate = selectedWids.length > 0 && selectedWids.length < allWids.length;
+    }
+  }
+
+  function loadAllWids(wrapper) {
+    const currentRequest = ++requestId;
+    const viewId = wrapper.dataset.viewId;
+    const displayId = wrapper.dataset.displayId;
+
+    allWids = [];
+    selectedWids = [];
+    updateCheckboxes();
+
+    fetch(Drupal.url('admin/reports/dblog/get-wids'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        view_id: viewId,
+        display_id: displayId,
+        exposed_input: getExposedInput(viewId, displayId)
+      })
+    })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
+        }
+        return response.json();
+      })
+      .then(function (result) {
+        if (currentRequest !== requestId) {
+          return;
+        }
+
+        allWids = (result.wids || []).map(String);
+        updateCheckboxes();
+
+        console.log('All WIDs loaded:', allWids.length);
+      })
+      .catch(function (error) {
+        console.error('Failed to load WIDs:', error);
+      });
+  }
+
+  Drupal.behaviors.wtViewsRdelCheckbox = {
+    attach: function (context) {
+      const tables = [];
+
+      if (context.matches && context.matches('table.views-table')) {
+        tables.push(context);
+      }
+
+      context.querySelectorAll('table.views-table').forEach(function (table) {
+        tables.push(table);
+      });
+
+      tables.forEach(function (table) {
+        if (table.dataset.wtRdelCheckbox) {
+          return;
+        }
+
+        const headerRow = table.querySelector('thead tr');
+
+        if (!headerRow) {
+          return;
+        }
+
+        table.querySelectorAll('tbody tr').forEach(function (row) {
+          const widCell = row.querySelector('.views-field-wid');
+          const wid = widCell ? widCell.textContent.trim() : '';
+
+          if (!/^\d+$/.test(wid)) {
+            return;
+          }
+
+          const cell = document.createElement('td');
+          cell.className = 'wt-rdel-select-cell';
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.className = 'wt-rdel-row-checkbox';
+          checkbox.value = wid;
+          checkbox.setAttribute('aria-label', 'Select record ' + wid);
+
+          checkbox.addEventListener('change', function () {
+            if (checkbox.checked) {
+              if (!selectedWids.includes(wid)) {
+                selectedWids.push(wid);
+              }
+            }
+            else {
+              selectedWids = selectedWids.filter(function (selectedWid) {
+                return selectedWid !== wid;
+              });
+            }
+
+            updateCheckboxes();
+          });
+
+          cell.appendChild(checkbox);
+          row.insertBefore(cell, row.firstChild);
+        });
+
+        const headerCell = document.createElement('th');
+        headerCell.className = 'wt-rdel-select-cell';
+        headerCell.scope = 'col';
+
+        const selectAll = document.createElement('input');
+        selectAll.type = 'checkbox';
+        selectAll.className = 'wt-rdel-select-all';
+        selectAll.setAttribute('aria-label', 'Select all records');
+
+        selectAll.addEventListener('change', function () {
+          selectedWids = selectAll.checked ? allWids.slice() : [];
+          updateCheckboxes();
+        });
+
+        headerCell.appendChild(selectAll);
+        headerRow.insertBefore(headerCell, headerRow.firstChild);
+
+        table.dataset.wtRdelCheckbox = '1';
+      });
+
+      const wrappers = [];
+
+      if (context.matches && context.matches('.wt-rdel-checkbox-wrapper')) {
+        wrappers.push(context);
+      }
+
+      context.querySelectorAll('.wt-rdel-checkbox-wrapper').forEach(function (wrapper) {
+        wrappers.push(wrapper);
+      });
+
+      wrappers.forEach(function (wrapper) {
+        if (wrapper.dataset.wtRdelLoaded) {
+          return;
+        }
+
+        wrapper.dataset.wtRdelLoaded = '1';
+        loadAllWids(wrapper);
+      });
+
+		/* pass all to header Del button */ const buttons = [];
+		if (context.matches && context.matches('.wt-rdel-delete-selected')) { buttons.push(context); }
+		context.querySelectorAll('.wt-rdel-delete-selected').forEach(function (button) { buttons.push(button); });
+		buttons.forEach(function (button) {
+			if (button.dataset.wtRdelButton) { return; }
+			button.addEventListener('click', function () {
+			  const selectedWids = window.wtViewsRdelGetSelectedWids();
+			  console.log('Selected WIDs:', selectedWids);
+			});
+			button.dataset.wtRdelButton = '1';
+		});
+
+    }
+  };
+
+  window.wtViewsRdelGetSelectedWids = function () {
+    return selectedWids.slice();
+  };
+
+})(Drupal);

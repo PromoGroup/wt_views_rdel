@@ -1,0 +1,5 @@
+#services:
+#  views_redel.vbo_view_data_provider:
+#    class: Drupal\wt_views_recode\EventSubscriber\ViewsRedelEventSubscriber
+#    tags:
+#      - { name: event_subscriber }

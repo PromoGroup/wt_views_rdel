@@ -1,0 +1,17 @@
+wt_views_rdel_filtered:
+  js:
+    files/rdelFiltered.js: { preprocess: false }
+#  css:
+#    base:
+#      files/viewsCustomDel.css: { preprocess: false }
+
+wt_views_rdel_checkbox:
+  js:
+    files/rdelCheckbox.js: { preprocess: false }
+  dependencies:
+    - core/drupal
+
+#  dependencies:
+#    - core/jquery
+#    - core/jquery.once
+#    - core/drupalSettings

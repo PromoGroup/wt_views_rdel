@@ -1,0 +1,12 @@
+<?php
+
+/**
+ * Implements hook_theme().
+ * Used for attach a file viewsRecodeFiltered.html.twig
+ */
+function wt_views_rdel_theme($existing, $type, $theme, $path) { //drupal_set_message('f.hook_theme');
+  return [	'wt_views_rdel_filtered' => [ 'variables' => [], 'template' => 'rdelFiltered', 'path' => $path . '/templates', ],
+    		//'wt_views_rdel_checkbox' => [ 'variables' => [], 'template' => 'rdelCheckbox', 'path' => $path . '/templates', ],
+    		'wt_views_rdel_checkbox' => [ 'variables' => [ 'view_id' => NULL, 'display_id' => NULL, ], 'template' => 'rdelCheckbox', ],
+    	];
+}

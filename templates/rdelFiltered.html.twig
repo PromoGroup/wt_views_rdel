@@ -1,0 +1,25 @@
+{# \templates\rdelFiltered.html.twig #}
+{# Header Global: Text area: | views/view/watchdog/edit/page_twig_php // area_2 | mark:viewsWatchdogCustomDel_collectToHeader
+	twigPHP: linksDel in top, database()->delete(), ShowMessage, Redirect
+	1) Show text\links in top
+ 	Get global $collectArr from rows after?... &del=1 and 2) database()->delete($collectArr) 3) Show message implode($collectArr) 4) Redirect from ?del=1 to ?del=0
+{{ 'testPlus' ~ (1 + 1) }}{{"var_dump(__DIR__);"|php }}
+#}
+<style>
+	.delRowJS .dLink { color: red; }
+	/*sticky virtual column rowsDel*/ .views-table th.delRowJS, .views-table td.delRowJS { position:sticky; right:0; background:white; z-index:2; }
+	/*v.wt_views_recode*/ .view-header #headerDLink { cursor:not-allowed; /*color:red;*/ }
+</style>
+{{ attach_library('wt_views_rdel/wt_views_rdel_filtered') }}{# \files\rdelFiltered.js #}
+&nbsp;||&nbsp;
+{{- "include drupal_get_path('module', 'wt_views_rdel') . '/files/rdelFiltered.php';"|php|raw -}}
+
+{#
+<script src="/core/assets/vendor/jquery/jquery.min.js"></script>
+<script>
+	(function ($){ jQuery(document).ready(function(){
+		//jQuery.getScript('/sites/default/files/private/~scripts/_~testJS.js');
+		/* moved to wt_views_custom_del_page_attachments() */ //jQuery.getScript('/modules/~wt/wt_plus/modules/viewsCustomDel/viewsCustomDel.js');
+	}); })(jQuery);
+</script>
+#}
