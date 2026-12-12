@@ -15,4 +15,5 @@ class RecordsDeleteCheckbox extends AreaPluginBase {
 		//return [ '#theme' => 'wt_views_rdel_checkbox', ]; /*file \templates\rdelCheckbox.html.twig*/
 		return [ '#theme' => 'wt_views_rdel_checkbox', '#view_id' => $this->view->storage->id(), '#display_id' => $this->view->current_display, ];
 	}
+
 }

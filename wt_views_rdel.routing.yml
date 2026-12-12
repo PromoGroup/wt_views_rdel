@@ -5,10 +5,21 @@ wt_views_rdel.batch:
     _title: 'Delete watchdog records'
   requirements:
     _permission: 'access site reports'
+
 wt_views_rdel.get_wids:
   path: '/admin/reports/dblog/get-wids'
   defaults:
     _controller: '\Drupal\wt_views_rdel\Controller\RecordsDeleteBatchController::getWids'
+  requirements:
+    _permission: 'access site reports'
+  methods: [POST]
+  options:
+    no_cache: TRUE
+
+wt_views_rdel.queue_selected:
+  path: '/admin/reports/dblog/queue-selected'
+  defaults:
+    _controller: '\Drupal\wt_views_rdel\Controller\RecordsDeleteBatchController::queueSelected'
   requirements:
     _permission: 'access site reports'
   methods: [POST]

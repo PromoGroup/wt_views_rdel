@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 	use Drupal\views\Views;
 	use Symfony\Component\HttpFoundation\JsonResponse;
 	use Symfony\Component\HttpFoundation\Request;
+	use Drupal\Component\Utility\Crypt;
 
 class RecordsDeleteBatchController extends ControllerBase {
 
@@ -74,5 +75,41 @@ class RecordsDeleteBatchController extends ControllerBase {
 
 		return new JsonResponse(['wids' => $wids]);
 	}
+
+	/**
+	 * Queues selected watchdog records for Batch API deletion.
+	 */
+	public function queueSelected(Request $request) {
+		$data = json_decode($request->getContent(), TRUE);
+
+		if (empty($data['wids']) || !is_array($data['wids'])) { return new JsonResponse(['error' => 'No records selected.'], 400); }
+
+		$wids = array_values(array_unique(array_filter(
+			array_map('intval', $data['wids']),
+			function ($wid) {
+				return $wid > 0;
+			}
+		)));
+
+		if (empty($wids)) { return new JsonResponse(['error' => 'No valid WIDs.'], 400); }
+
+		$destination = $data['destination'] ?? '';
+
+		if (!is_string($destination) || strpos($destination, '/') !== 0 || strpos($destination, '//') === 0) {
+			$destination = Url::fromRoute('dblog.overview')->toString();
+		}
+
+		$token = Crypt::randomBytesBase64(16);
+
+		\Drupal::service('tempstore.private')->get('wt_views_rdel')->set($token, [
+			'wids' => $wids,
+			'destination' => $destination,
+		]);
+
+		$batchUrl = Url::fromRoute('wt_views_rdel.batch', [ 'token' => $token, ])->toString();
+
+		return new JsonResponse(['url' => $batchUrl]);
+	}
+
 
 }

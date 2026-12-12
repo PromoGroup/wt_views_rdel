@@ -63,6 +63,8 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
       selectAll.checked = allWids.length > 0 && selectedWids.length === allWids.length;
       selectAll.indeterminate = selectedWids.length > 0 && selectedWids.length < allWids.length;
     }
+	/* pass count ro button */ const selectedCount = document.querySelector('.wt-rdel-selected-count');
+		if(selectedCount){ selectedCount.textContent = selectedWids.length; }
   }
 
   function loadAllWids(wrapper) {
@@ -99,11 +101,9 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
         allWids = (result.wids || []).map(String);
         updateCheckboxes();
 
-        console.log('All WIDs loaded:', allWids.length);
+        //console.log('All WIDs loaded:', allWids.length);
       })
-      .catch(function (error) {
-        console.error('Failed to load WIDs:', error);
-      });
+      .catch(function (error) { console.error('Failed to load WIDs:', error); });
   }
 
   Drupal.behaviors.wtViewsRdelCheckbox = {
@@ -204,14 +204,47 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
         loadAllWids(wrapper);
       });
 
-		/* pass all to header Del button */ const buttons = [];
+		/* pass all to header Del button */ //const buttons = [];
+			/*if (context.matches && context.matches('.wt-rdel-delete-selected')) { buttons.push(context); }
+			context.querySelectorAll('.wt-rdel-delete-selected').forEach(function (button) { buttons.push(button); });
+			buttons.forEach(function (button) {
+				if (button.dataset.wtRdelButton) { return; }
+				button.addEventListener('click', function () {
+				  const selectedWids = window.wtViewsRdelGetSelectedWids();
+				  console.log('Selected WIDs:', selectedWids);
+				});
+				button.dataset.wtRdelButton = '1';
+			});*/
+		/* pass selected WIDs to Batch API */ const buttons = [];
 		if (context.matches && context.matches('.wt-rdel-delete-selected')) { buttons.push(context); }
 		context.querySelectorAll('.wt-rdel-delete-selected').forEach(function (button) { buttons.push(button); });
 		buttons.forEach(function (button) {
 			if (button.dataset.wtRdelButton) { return; }
+
 			button.addEventListener('click', function () {
-			  const selectedWids = window.wtViewsRdelGetSelectedWids();
-			  console.log('Selected WIDs:', selectedWids);
+				const selectedWids = window.wtViewsRdelGetSelectedWids();
+				if (!selectedWids.length) { return; }
+				if (!confirm('Delete ' + selectedWids.length + ' selected records?')) { return; }
+				button.disabled = true;
+				fetch(Drupal.url('admin/reports/dblog/queue-selected'), {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json'
+					},
+					body: JSON.stringify({
+						wids: selectedWids,
+						destination: window.location.pathname + window.location.search
+					})
+				})
+				.then(function (response) {
+					if (!response.ok) { throw new Error('HTTP ' + response.status); }
+					return response.json();
+				})
+				.then(function (result) {
+					if (!result.url) { throw new Error('Batch URL not returned.'); }
+					window.location.href = result.url;
+				})
+				.catch(function (error) { console.error('Failed to start deletion:', error); button.disabled = false; });
 			});
 			button.dataset.wtRdelButton = '1';
 		});
