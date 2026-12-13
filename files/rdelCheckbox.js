@@ -52,63 +52,62 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
     return exposedInput;
   }
 
-  function updateCheckboxes(){ //console.log('f.updateCheckboxes');
-    document.querySelectorAll('.wt-rdel-row-checkbox').forEach(function (checkbox){
-      checkbox.checked = selectedWids.includes(checkbox.value);
-    });
-    const selectAll = document.querySelector('.wt-rdel-select-all'); const selectedWidsCount = selectedWids.length;
-    if(selectAll){
-      selectAll.checked = allWids.length > 0 && selectedWidsCount === allWids.length;
-      selectAll.indeterminate = selectedWidsCount > 0 && selectedWidsCount < allWids.length;
-    }
-	/* pass count to button */ const selectedCount = document.querySelector('.wt-rdel-selected-count');
-		if(selectedCount){ selectedCount.textContent = '(' + selectedWidsCount + ')';
-			//document.querySelector('.wt-rdel-selected-count').style.display = 'inline !important;';
-			if(selectedWidsCount > 0){
-				selectedCount.style.display = 'inline'; //selectedCount.style.color = 'red'; //selectedCount.hidden = false;
-				//console.log(selectedCount);
-			}
+	function updateCheckboxes(){ //console.log('f.updateCheckboxes');
+		const pageCheckboxes = document.querySelectorAll('.wt-rdel-row-checkbox'); let selectedOnPage = 0;
+
+		pageCheckboxes.forEach(function (checkbox){
+			checkbox.checked = selectedWids.includes(checkbox.value);
+			if(checkbox.checked){ selectedOnPage++; }
+		});
+
+		const selectAll = document.querySelector('.wt-rdel-select-all');
+		if(selectAll){
+			selectAll.checked = pageCheckboxes.length > 0 && selectedOnPage === pageCheckboxes.length;
+			selectAll.indeterminate = selectedOnPage > 0 && selectedOnPage < pageCheckboxes.length;
 		}
-  }
+		/* pass count to button */ const selectedWidsCount = selectedWids.length;
+			const selectedCount = document.querySelector('.wt-rdel-selected-count');
+			if(selectedCount){
+				selectedCount.textContent = '(' + selectedWidsCount + ')';
+				selectedCount.style.display = selectedWidsCount > 0 ? 'inline' : 'none';
+			}
+		/*selectAll*/ const selectAllButton = document.getElementById('selectAll');
+			if(selectAllButton){
+				const allFilteredSelected = allWids.length > 0 &&
+					selectedWids.length === allWids.length &&
+					allWids.every(function (wid){ return selectedWids.includes(wid); });
+				selectAllButton.style.display = selectedWidsCount > 0 && !allFilteredSelected ? 'inline' : 'none';
+			}
+	}
 
-  function loadAllWids(wrapper){
-    const currentRequest = ++requestId;
-    const viewId = wrapper.dataset.viewId;
-    const displayId = wrapper.dataset.displayId;
-
-    allWids = [];
-    selectedWids = [];
-    updateCheckboxes();
-
-    fetch(Drupal.url('admin/reports/dblog/get-wids'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        view_id: viewId,
-        display_id: displayId,
-        exposed_input: getExposedInput(viewId, displayId)
-      })
-    })
-      .then(function (response){
-        if(!response.ok){
-          throw new Error('HTTP ' + response.status);
-        }
-        return response.json();
-      })
-      .then(function (result){
-        if(currentRequest !== requestId){
-          return;
-        }
-
-        allWids = (result.wids || []).map(String);
-        updateCheckboxes();
-
-        //console.log('All WIDs loaded:', allWids.length);
-      })
-      .catch(function (error){ console.error('Failed to load WIDs:', error); });
-  }
+	function loadAllWids(wrapper){ const currentRequest = ++requestId; const viewId = wrapper.dataset.viewId;
+		const displayId = wrapper.dataset.displayId; allWids = [];
+		return fetch(Drupal.url('admin/reports/dblog/get-wids'), {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				view_id: viewId,
+				display_id: displayId,
+				exposed_input: getExposedInput(viewId, displayId)
+			})
+		})
+			.then(function (response){
+				if(!response.ok){ throw new Error('HTTP ' + response.status); }
+				return response.json();
+			})
+			.then(function (result){
+				if(currentRequest !== requestId){ return null; }
+				allWids = (result.wids || []).map(String);
+				return true;
+			})
+			.catch(function (error){
+				if(currentRequest === requestId){
+					console.error('Failed to load WIDs:', error);
+					return false;
+				}
+				return null;
+			});
+	}
 
   Drupal.behaviors.wtViewsRdelCheckbox = {
     attach: function (context){
@@ -151,17 +150,14 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
           checkbox.setAttribute('aria-label', 'Select record ' + wid);
 
           checkbox.addEventListener('change', function (){ //console.log('change');
+            requestId++;
             if(checkbox.checked){ //console.log('if.checked');
-              if(!selectedWids.includes(wid)){
-                selectedWids.push(wid);
-              }
-            }
-            else {
+              if(!selectedWids.includes(wid)){ selectedWids.push(wid); }
+            } else {
               selectedWids = selectedWids.filter(function (selectedWid){
                 return selectedWid !== wid;
               });
             }
-
             updateCheckboxes();
           });
 
@@ -178,10 +174,17 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
         selectAll.className = 'wt-rdel-select-all';
         selectAll.setAttribute('aria-label', 'Select all records');
 
-        selectAll.addEventListener('change', function (){
-          selectedWids = selectAll.checked ? allWids.slice() : [];
-          updateCheckboxes();
-        });
+		selectAll.addEventListener('change', function (){ requestId++;
+			if(!selectAll.checked){ allWids = []; selectedWids = [];
+			} else {
+				document.querySelectorAll('.wt-rdel-row-checkbox').forEach(function (checkbox){
+					if(!selectedWids.includes(checkbox.value)){
+						selectedWids.push(checkbox.value);
+					}
+				});
+			}
+			updateCheckboxes();
+		});
 
         headerCell.appendChild(selectAll);
         headerRow.insertBefore(headerCell, headerRow.firstChild);
@@ -189,24 +192,24 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
         table.dataset.wtRdelCheckbox = '1';
       });
 
-      const wrappers = [];
-
-      if(context.matches && context.matches('.wt-rdel-checkbox-wrapper')){
-        wrappers.push(context);
-      }
-
-      context.querySelectorAll('.wt-rdel-checkbox-wrapper').forEach(function (wrapper){
-        wrappers.push(wrapper);
-      });
-
-      wrappers.forEach(function (wrapper){
-        if(wrapper.dataset.wtRdelLoaded){
-          return;
-        }
-
-        wrapper.dataset.wtRdelLoaded = '1';
-        loadAllWids(wrapper);
-      });
+		const selectAllButtons = [];
+		if(context.matches && context.matches('#selectAll')){ selectAllButtons.push(context); }
+		context.querySelectorAll('#selectAll').forEach(function (button){ selectAllButtons.push(button); });
+		selectAllButtons.forEach(function (button){
+			if(button.dataset.wtRdelButton){ return; }
+			button.addEventListener('click', function (){
+				const wrapper = button.closest('.wt-rdel-checkbox-wrapper');
+				if(!wrapper){ return; }
+				button.disabled = true;
+				loadAllWids(wrapper).then(function (loaded){
+					button.disabled = false;
+					if(loaded === null){ return; }
+					if(loaded){ selectedWids = allWids.slice(); }
+					updateCheckboxes();
+				});
+			});
+			button.dataset.wtRdelButton = '1';
+		});
 
 		/* pass selected WIDs to Batch API */ const buttons = [];
 		if(context.matches && context.matches('.wt-rdel-delete-selected')){ buttons.push(context); }
