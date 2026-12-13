@@ -1,8 +1,11 @@
 {# \templates\rdelCheckbox.html.twig #}
-
+<style>
+	/*span.wt-rdel-selected-count{ display: none; }*/
+	/*span.wt-rdel-selected-count:before{ content:'('; } span.wt-rdel-selected-count:after{ content:')'; }*/
+</style>
 {{ attach_library('wt_views_rdel/wt_views_rdel_checkbox') }}{# \files\rdelCheckbox.js #}
 &nbsp;|&nbsp;
 <div class="wt-rdel-checkbox-wrapper" data-view-id="{{ view_id }}" data-display-id="{{ display_id }}" style="display: inline;">
 	<button type="button" class="wt-rdel-delete-selected">Delete selected</button>
-	&nbsp; Selected: <span class="wt-rdel-selected-count">0</span>
+	&nbsp;<!--Selected: --><span class="wt-rdel-selected-count" style="display: none;">0</span>
 </div>

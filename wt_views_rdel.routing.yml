@@ -11,7 +11,7 @@ wt_views_rdel.get_wids:
   defaults:
     _controller: '\Drupal\wt_views_rdel\Controller\RecordsDeleteBatchController::getWids'
   requirements:
-    _permission: 'access site reports'
+    _permission: 'administer site configuration'
   methods: [POST]
   options:
     no_cache: TRUE
@@ -21,7 +21,7 @@ wt_views_rdel.queue_selected:
   defaults:
     _controller: '\Drupal\wt_views_rdel\Controller\RecordsDeleteBatchController::queueSelected'
   requirements:
-    _permission: 'access site reports'
+    _permission: 'administer site configuration'
   methods: [POST]
   options:
     no_cache: TRUE
