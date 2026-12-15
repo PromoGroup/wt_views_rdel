@@ -54,19 +54,81 @@ class RecordsDeleteBatchController extends ControllerBase {
 	/**
 	 * Returns all WIDs matching the current View filters.
 	 */
-	public function getWids(Request $request){ $data = json_decode($request->getContent(), TRUE);
-		if(empty($data['view_id']) || empty($data['display_id'])){ return new JsonResponse(['error' => 'Missing View parameters.'], 400); }
+	public function getWids(Request $request){ $mins = date('i', REQUEST_TIME);
+		$data = json_decode($request->getContent(), TRUE);
+		$urlQueries = array_filter($data['exposed_input'], fn($value) => is_array($value) ? array_filter($value) : $value !== '');
+
+		if (empty($data['view_id']) || empty($data['display_id'])) {
+			return new JsonResponse(['error' => 'Missing View parameters.'], 400);
+		}
 		$view = Views::getView($data['view_id']);
-		if(!$view || !$view->access($data['display_id'])){ return new JsonResponse(['error' => 'View access denied.'], 403); }
-		$view->setDisplay($data['display_id']); $view->setExposedInput($data['exposed_input'] ?? []);
+		if (!$view || !$view->access($data['display_id'])) { return new JsonResponse(['error' => 'View access denied.'], 403); }
+		$referer = $request->headers->get('referer');
+		$uriInput = $referer ? Request::create($referer)->query->all() : [];
+		$exposedInput = $data['exposed_input'] ?? [];
+		$view->setDisplay($data['display_id']);
+		$view->initHandlers();
+		foreach ($view->filter as $filter){ if (!$filter->isExposed()) { continue; }
+		    $identifier = $filter->options['expose']['identifier'];
+		    foreach ($exposedInput as $key => $value) {
+		        if (preg_match('/^' . preg_quote($identifier, '/') . '\[([^\]]+)\]$/', $key, $matches)) {
+		            $exposedInput[$identifier][$matches[1]] = $value;
+		            unset($exposedInput[$key]);
+		        }
+		    }
+		    if (empty($filter->options['expose']['multiple'])) { continue; }
+		    if (isset($exposedInput[$identifier]) && !is_array($exposedInput[$identifier])) {
+		        $exposedInput[$identifier] = [$exposedInput[$identifier]];
+		    }
+		}
+		$view->setExposedInput($exposedInput);
+		$view->exposed_data = $exposedInput;
 
-		// Disable pager to retrieve all matching records.
-		$view->display_handler->setOption('pager', [ 'type' => 'none', 'options' => [], ]);
-		$view->execute();
+		$view->preExecute(); $view->build();
 
-		$wids = []; foreach($view->result as $row){ if(isset($row->wid)){ $wids[] = (int) $row->wid; } }
+		$DbSelectData['table'] = reset($view->filter)->table;
+		foreach($view->filter as $id => $filter) { if(!$filter->isExposed()){ continue; } $value = $filter->value;
+			if (is_array($value)) {
+				$value = array_filter($value, fn($item) => $item !== '' && $item !== NULL);
+				if (!$value) { continue; }
+			} elseif ($value === '' || $value === NULL) { continue; }
+			$DbSelectData['fields'][$id] = [ 'table' => $filter->table, 'field' => $filter->realField, 'type' => get_class($filter),
+											 'operator' => $filter->operator, 'value' => $value, ];
+		}
+		/*for db_select*/ $query = \Drupal::database()->select($DbSelectData['table'], 'w');
+			$query->fields('w', ['wid']);
+			foreach ($DbSelectData['fields'] as $filter) {
+				$field = $filter['field']; $operator = $filter['operator']; $value = $filter['value'];
+				//if(is_array($value)){ if($operator === 'in' && $value){ $query->condition('w.'.$field, array_values($value), 'IN'); } continue; }
+				if (is_array($value)) {
+				    if ($filter['type'] === 'Drupal\views\Plugin\views\filter\Date' && !empty($value['value'])) {
+				        $date = \DateTime::createFromFormat('!m/d/Y', $value['value']);
+				        if($date){ $query->condition('w.' . $field, $date->getTimestamp(), $operator); }
+				    } elseif ($operator === 'in' && $value) { $query->condition('w.' . $field, array_values($value), 'IN'); }
+				    continue;
+				}
+				switch ($operator) {
+					case 'contains': $query->condition('w.' . $field, '%' . \Drupal::database()->escapeLike($value) . '%', 'LIKE'); break;
+					case 'starts': $query->condition('w.' . $field, \Drupal::database()->escapeLike($value) . '%', 'LIKE'); break;
+					case 'regular_expression': $query->condition('w.' . $field, $value, 'REGEXP'); break;
+					default: $query->condition('w.' . $field, $value, $operator);
+				}
+			}
+		$query->orderBy('wid', 'DESC'); $wids = $query->execute()->fetchCol();
+		
+		if(false) \Drupal::logger('aTest')->debug("({$mins}) getWids exposed input:" //. "\nurlQueries<pre><code>@urlQueries</code></pre>"
+					. "\nexposedInput: @exposedInput"
+					//. "\nexposedInput<pre><code>@exposedInput</code></pre>" //. "\nviewFilter<pre><code>@viewFilter</code></pre>"
+					. "\nDbSelectData<pre><code>@DbSelectData</code></pre>"//."\nviewFilterS<pre><code>@viewFilterS</code></pre>"
+					. "\nSQL: @sql\nArguments: @arguments",
+				[ '@exposedInput' => json_encode($exposedInput, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+					'@urlQueries' => print_r($urlQueries,true),
+					///*'@exposedInput' => print_r($exposedInput,true),*/ '@viewFilter' => [],// print_r($viewFilter,true),
+					//'@viewFilterS' => json_encode(array_keys($viewFilterS)), //
+					'@DbSelectData' => print_r($DbSelectData,true), //'@viewFilterS' => print_r($viewFilterS,true),
+					'@sql' => (string) $query, '@arguments' => print_r($query->arguments(), TRUE), ]);
 
-		return new JsonResponse(['wids' => $wids]);
+		return new JsonResponse([ 'total' => count($wids), 'wids' => $wids, ]);
 	}
 
 	/**

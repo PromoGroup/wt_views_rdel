@@ -1,8 +1,6 @@
 console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdelCheckbox.js');
 (function (Drupal){
-  let allWids = [];
-  let selectedWids = [];
-  let requestId = 0;
+	let allWids = []; let selectedWids = []; let requestId = 0;
 
   function getExposedInput(viewId, displayId){
     const formSelector = 'views-exposed-form-' + viewId + '-' + displayId.replace(/_/g, '-');
@@ -17,17 +15,11 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
     Array.from(form.elements).forEach(function (element){
       const name = element.name;
 
-      if(!name || /^(form_build_id|form_token|form_id|op|reset)$/.test(name)){
-        return;
-      }
+      if(!name || /^(form_build_id|form_token|form_id|op|reset)$/.test(name)){ return; }
 
-      if((element.type === 'checkbox' || element.type === 'radio') && !element.checked){
-        return;
-      }
+      if((element.type === 'checkbox' || element.type === 'radio') && !element.checked){ return; }
 
-      if(['submit', 'button', 'reset'].includes(element.type)){
-        return;
-      }
+      if(['submit', 'button', 'reset'].includes(element.type)){ return; }
 
       const key = name.replace(/\[\]$/, '');
       const values = element.multiple
@@ -98,6 +90,13 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
 			.then(function (result){
 				if(currentRequest !== requestId){ return null; }
 				allWids = (result.wids || []).map(String);
+				/* result data comparison\check */
+					const viewTotalRows = document.querySelector('div.view-header')
+						?.textContent.trim().match(/Displaying\s+\d+\s*-\s*\d+\s+of\s+(\d+)/)?.[1];
+					const widsTotal = document.querySelector('[data-total-rows]')?.dataset.totalRows;
+					const countMismatch = Number(viewTotalRows) !== Number(widsTotal);
+					document.querySelector('.wt-rdel-delete-selected').disabled = countMismatch;
+					if(countMismatch) alert('Discrepancy in results');
 				return true;
 			})
 			.catch(function (error){
