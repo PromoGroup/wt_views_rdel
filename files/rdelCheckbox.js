@@ -93,7 +93,7 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
 				/* result data comparison\check */
 					const viewTotalRows = document.querySelector('div.view-header')
 						?.textContent.trim().match(/Displaying\s+\d+\s*-\s*\d+\s+of\s+(\d+)/)?.[1];
-					const widsTotal = document.querySelector('[data-total-rows]')?.dataset.totalRows;
+					const widsTotal = result.total;
 					const countMismatch = Number(viewTotalRows) !== Number(widsTotal);
 					document.querySelector('.wt-rdel-delete-selected').disabled = countMismatch;
 					if(countMismatch) alert('Discrepancy in results');
