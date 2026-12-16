@@ -196,7 +196,15 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
 		context.querySelectorAll('#selectAll').forEach(function (button){ selectAllButtons.push(button); });
 		selectAllButtons.forEach(function (button){
 			if(button.dataset.wtRdelButton){ return; }
-			button.addEventListener('click', function (){
+			button.addEventListener('click', function (){ //console.log('selectAllButtons.click');
+/*debug ajax filter values */ /*console.clear();
+//const exposedInput = wrapper ? getExposedInput(wrapper.dataset.viewId, wrapper.dataset.displayId) : {};
+const destination = window.location.pathname + window.location.search;
+console.log('Current URL:', window.location.href); //console.log('Exposed input:', exposedInput);
+console.log('Batch destination:', destination);
+const wrapper2 = button.closest('.wt-rdel-checkbox-wrapper');
+console.log('Exposed input:', getExposedInput( wrapper2.dataset.viewId, wrapper2.dataset.displayId ));*/
+
 				const wrapper = button.closest('.wt-rdel-checkbox-wrapper');
 				if(!wrapper){ return; }
 				button.disabled = true;
@@ -215,7 +223,7 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
 		context.querySelectorAll('.wt-rdel-delete-selected').forEach(function (button){ buttons.push(button); });
 		buttons.forEach(function (button){
 			if(button.dataset.wtRdelButton){ return; }
-
+			/* обработчик Delete selected */
 			button.addEventListener('click', function (){
 				const selectedWids = window.wtViewsRdelGetSelectedWids(); const wrapper = button.closest('.wt-rdel-checkbox-wrapper');
 				if(!selectedWids.length){ return; }

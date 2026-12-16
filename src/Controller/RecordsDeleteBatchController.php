@@ -177,7 +177,7 @@ class RecordsDeleteBatchController extends ControllerBase {
 			if(is_array($exposedInput) && $exposedInput){ $destinationRequest = Request::create($destination);
 				$destinationQuery = $destinationRequest->query->all(); $normalizedInput = [];
 
-				foreach($exposedInput as $key => $value){ if($key === 'items_per_page'){ continue; }
+				foreach($exposedInput as $key => $value){ //if($key === 'items_per_page'){ continue; }/* Items per page */
 					if(preg_match('/^([^\[]+)\[([^\]]+)\]$/', $key, $matches)){
 						if(!isset($normalizedInput[$matches[1]]) || !is_array($normalizedInput[$matches[1]])){
 							$normalizedInput[$matches[1]] = [];
@@ -190,7 +190,14 @@ class RecordsDeleteBatchController extends ControllerBase {
 				$queryString = http_build_query($destinationRequest->query->all());
 				$destination = $destinationRequest->getPathInfo() . ($queryString ? '?' . $queryString : '');
 			}
-
+			/* clear empty vals */ $normalizedInput = array_filter($normalizedInput, function ($value) {
+						return is_array($value) ? (bool) array_filter($value, function ($item) {
+							return $item !== '' && $item !== NULL;
+						}) : $value !== '' && $value !== NULL;
+					});
+/*\Drupal::logger('aTest')->debug( "queueSelected:\nexposedInput: @input\nnormalizedInput: @normalized\nfinal destination: @destination",
+	[ '@input' => print_r($exposedInput, TRUE), '@normalized' => print_r($normalizedInput ?? [], TRUE), '@destination' => $destination, ]
+);*/
 		$token = Crypt::randomBytesBase64(16);
 		\Drupal::service('tempstore.private')->get('wt_views_rdel')->set($token, [ 'wids' => $wids, 'destination' => $destination, ]);
 
