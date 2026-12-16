@@ -18,30 +18,47 @@ class RecordsDeleteBatchController extends ControllerBase {
    */
   public function start($token){ $store = \Drupal::service('tempstore.private')->get('wt_views_rdel'); $data = $store->get($token);
 
-    if(empty($data['wids'])){ $this->messenger()->addError('No records found for deletion.');
-      return new RedirectResponse(Url::fromRoute('dblog.overview')->toString());
-    }
+		if(empty($data['wids'])){ $this->messenger()->addError('No records found for deletion.');
+			return new RedirectResponse(Url::fromRoute('dblog.overview')->toString());
+		}
 
-    $store->delete($token);
+		$store->delete($token);
 
-    $operations = [];
-    foreach($data['wids'] as $wid){ $operations[] = [ 'Drupal\wt_views_rdel\Controller\RecordsDeleteBatchController::deleteWid', [$wid], ]; }
+		/* single delete */ /*$operations = [];
+			foreach($data['wids'] as $wid) $operations[] = ['Drupal\wt_views_rdel\Controller\RecordsDeleteBatchController::deleteWid', [$wid],];*/
+		/* batch delete */ $total = count($data['wids']);
+			$batchSize = $total <= 100 ? 10 : ($total <= 1000 ? 50 : ($total <= 10000 ? 100 : ($total <= 50000 ? 250 : 500)));
+			$operations = [];
+			foreach(array_chunk($data['wids'], $batchSize) as $wids) {
+				$operations[] = [
+					'Drupal\\wt_views_rdel\\Controller\\RecordsDeleteBatchController::deleteWids',
+					[$wids, $total],
+				];
+			}
 
-    batch_set([ 'title' => 'Deleting watchdog records', 'operations' => $operations,
-      'finished' => 'Drupal\wt_views_rdel\Controller\RecordsDeleteBatchController::finished', 'init_message' => 'Preparing deletion...',
-      'progress_message' => 'Deleted @current of @total records.', 'error_message' => 'An error occurred during deletion.',
-    ]);
+		batch_set([ 'title' => 'Deleting watchdog records', 'operations' => $operations,
+			'finished' => 'Drupal\wt_views_rdel\Controller\RecordsDeleteBatchController::finished', 'init_message' => 'Preparing deletion...',
+			'progress_message' => 'Deleted @current of @total records.', 'error_message' => 'An error occurred during deletion.',
+		]);
 
-    return batch_process($data['destination']);
+		return batch_process($data['destination']);
   }
 
   /**
    * Deletes one watchdog record.
    */
-  public static function deleteWid($wid, &$context){
-    $deleted = \Drupal::database()->delete('watchdog')->condition('wid', $wid)->execute();
-    $context['results']['deleted'] = ($context['results']['deleted'] ?? 0) + $deleted;
-  }
+	/*public static function deleteWid($wid, &$context){
+		$deleted = \Drupal::database()->delete('watchdog')->condition('wid', $wid)->execute();
+		$context['results']['deleted'] = ($context['results']['deleted'] ?? 0) + $deleted;
+	}*/
+	/**
+	 * Deletes a batch of watchdog records.
+	 */
+	public static function deleteWids(array $wids, $total, &$context){
+		$deleted = \Drupal::database()->delete('watchdog')->condition('wid', $wids, 'IN')->execute();
+		$context['results']['deleted'] = ($context['results']['deleted'] ?? 0) + $deleted;
+		$context['message'] = 'Deleted ' . $context['results']['deleted'] . ' of ' . $total . ' records.';
+	}
 
   /**
    * Reports deletion results.
