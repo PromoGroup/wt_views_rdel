@@ -173,6 +173,23 @@ class RecordsDeleteBatchController extends ControllerBase {
 		if(!is_string($destination) || strpos($destination, '/') !== 0 || strpos($destination, '//') === 0){
 			$destination = Url::fromRoute('dblog.overview')->toString();
 		}
+		/* get ajax filters values */ $exposedInput = $data['exposed_input'] ?? [];
+			if(is_array($exposedInput) && $exposedInput){ $destinationRequest = Request::create($destination);
+				$destinationQuery = $destinationRequest->query->all(); $normalizedInput = [];
+
+				foreach($exposedInput as $key => $value){ if($key === 'items_per_page'){ continue; }
+					if(preg_match('/^([^\[]+)\[([^\]]+)\]$/', $key, $matches)){
+						if(!isset($normalizedInput[$matches[1]]) || !is_array($normalizedInput[$matches[1]])){
+							$normalizedInput[$matches[1]] = [];
+						}
+						$normalizedInput[$matches[1]][$matches[2]] = $value;
+					} else { $normalizedInput[$key] = $value; }
+				}
+				foreach($normalizedInput as $key => $value){ $destinationQuery[$key] = $value; }
+				$destinationRequest->query->replace($destinationQuery);
+				$queryString = http_build_query($destinationRequest->query->all());
+				$destination = $destinationRequest->getPathInfo() . ($queryString ? '?' . $queryString : '');
+			}
 
 		$token = Crypt::randomBytesBase64(16);
 		\Drupal::service('tempstore.private')->get('wt_views_rdel')->set($token, [ 'wids' => $wids, 'destination' => $destination, ]);

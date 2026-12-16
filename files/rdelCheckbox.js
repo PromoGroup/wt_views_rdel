@@ -217,7 +217,7 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
 			if(button.dataset.wtRdelButton){ return; }
 
 			button.addEventListener('click', function (){
-				const selectedWids = window.wtViewsRdelGetSelectedWids();
+				const selectedWids = window.wtViewsRdelGetSelectedWids(); const wrapper = button.closest('.wt-rdel-checkbox-wrapper');
 				if(!selectedWids.length){ return; }
 				if(!confirm('Delete ' + selectedWids.length + ' selected records?')){ return; }
 				button.disabled = true;
@@ -227,8 +227,9 @@ console.log('/modules/~wt/wt_views_recode/files/rdelCheckbox.js'); //alert('rdel
 						'Content-Type': 'application/json'
 					},
 					body: JSON.stringify({
-						wids: selectedWids,
-						destination: window.location.pathname + window.location.search
+					    wids: selectedWids,
+					    destination: window.location.pathname + window.location.search,
+					    exposed_input: wrapper ? getExposedInput(wrapper.dataset.viewId, wrapper.dataset.displayId) : {}
 					})
 				})
 				.then(function (response){
