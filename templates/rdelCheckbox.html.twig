@@ -7,7 +7,15 @@
 &nbsp;|&nbsp;
 <div class="wt-rdel-checkbox-wrapper" data-view-id="{{ view_id }}" data-display-id="{{ display_id }}" data-total-rows="{{ total_rows }}"
 	style="display: inline;">
+	<button type="button" id="selectAll">Select All</button>
+	&nbsp;<!--Selected: --><span class="wt-rdel-selected-count" style="display: none;">0</span>
+	&nbsp;<button type="button" class="wt-rdel-delete-selected">Delete selected</button>
+</div>
+{#
+<div class="wt-rdel-checkbox-wrapper" data-view-id="{{ view_id }}" data-display-id="{{ display_id }}" data-total-rows="{{ total_rows }}"
+	style="display: inline;">
 	<button type="button" class="wt-rdel-delete-selected">Delete selected</button>
 	&nbsp;<!--Selected: --><span class="wt-rdel-selected-count" style="display: none;">0</span>
 	&nbsp;<button type="button" id="selectAll" style="display: _none;">Select All</button>
 </div>
+#}
